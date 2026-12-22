@@ -264,6 +264,47 @@
       height: 16px;
     }
 
+    .count-control {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .count-control button {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .count-control button:hover:not(:disabled) {
+      background: #273449;
+    }
+
+    .count-control button:disabled,
+    .count-control input:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .count-control input {
+      width: 56px;
+      height: 30px;
+      text-align: center;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
     @media (max-width: 780px) {
       .layout {
         grid-template-columns: 1fr;
@@ -303,7 +344,11 @@
     <aside class="panel">
       <div class="panel-head">
         <h2>Участники</h2>
-        <span class="badge" id="countBadge">10</span>
+        <div class="count-control" aria-label="Количество участников">
+          <button id="decCountBtn" type="button" aria-label="Уменьшить количество">−</button>
+          <input id="countInput" type="number" min="2" max="50" value="10" aria-label="Число участников" />
+          <button id="incCountBtn" type="button" aria-label="Увеличить количество">+</button>
+        </div>
       </div>
       <textarea id="namesInput" spellcheck="false" aria-label="Список участников, по одному в строке"></textarea>
       <p class="hint">По одному имени на строку. Изменения сохраняются в браузере.</p>
@@ -333,7 +378,9 @@
     const pointerEl = document.getElementById("pointer");
     const spinBtn = document.getElementById("spinBtn");
     const namesInput = document.getElementById("namesInput");
-    const countBadge = document.getElementById("countBadge");
+    const countInput = document.getElementById("countInput");
+    const decCountBtn = document.getElementById("decCountBtn");
+    const incCountBtn = document.getElementById("incCountBtn");
     const winnerNameEl = document.getElementById("winnerName");
     const removeWinnerBtn = document.getElementById("removeWinnerBtn");
     const shuffleBtn = document.getElementById("shuffleBtn");
@@ -372,8 +419,27 @@
     }
 
     function updateCount() {
-      countBadge.textContent = names.length;
+      countInput.value = names.length;
       spinBtn.disabled = spinning || names.length === 0;
+      countInput.disabled = spinning;
+      decCountBtn.disabled = spinning || names.length <= 2;
+      incCountBtn.disabled = spinning || names.length >= 50;
+    }
+
+    function setParticipantCount(target) {
+      if (spinning) return;
+      const n = Math.max(2, Math.min(50, Math.round(target) || 10));
+      if (n > names.length) {
+        for (let i = names.length + 1; i <= n; i++) names.push(`Участник ${i}`);
+      } else if (n < names.length) {
+        names.length = n;
+      }
+      namesInput.value = names.join("\n");
+      saveNames();
+      updateCount();
+      lastWinner = null;
+      removeWinnerBtn.hidden = true;
+      drawWheel();
     }
 
     function normalizeAngle(a) {
@@ -513,6 +579,7 @@
       removeWinnerBtn.hidden = true;
       spinBtn.disabled = true;
       namesInput.disabled = true;
+      updateCount();
       winnerNameEl.textContent = "Крутится…";
 
       const startAngle = currentAngle;
@@ -605,8 +672,13 @@
       drawWheel();
     });
 
+    decCountBtn.addEventListener("click", () => setParticipantCount(names.length - 1));
+    incCountBtn.addEventListener("click", () => setParticipantCount(names.length + 1));
+    countInput.addEventListener("change", () => setParticipantCount(Number(countInput.value)));
+
     document.addEventListener("keydown", (e) => {
-      if (e.code === "Space" && document.activeElement !== namesInput && !spinning) {
+      const inField = document.activeElement === namesInput || document.activeElement === countInput;
+      if (e.code === "Space" && !inField && !spinning) {
         e.preventDefault();
         spin();
       }
